@@ -63,11 +63,32 @@ final class Launcher: ObservableObject {
             try p.run()
             if let key { running[key, default: 0] += 1 }
             activeViewers += 1
-            // Short pause so the viewer is up before the launcher window disappears.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in self?.hideWhileSessionsRun() }
+            bringViewerToFront(pid: p.processIdentifier, attempt: 0)
         } catch {
             if let cleanup { removeTemp(cleanup) }
             lastError = "Couldn't start the viewer: \(error.localizedDescription)"
+        }
+    }
+
+    /// Brings the viewer's window to the front, then hides HeywoodVNC. The viewer is started as a plain
+    /// child process, so macOS doesn't show it by itself once HeywoodVNC's window goes away. Activating it
+    /// has to happen while HeywoodVNC is still the active app, so this waits for the viewer to register.
+    private func bringViewerToFront(pid: pid_t, attempt: Int) {
+        guard hasActiveSessions else { return }   // the viewer already exited
+        if let app = NSRunningApplication(processIdentifier: pid), app.isFinishedLaunching {
+            if #available(macOS 14.0, *) {
+                NSApp.yieldActivation(to: app)
+                app.activate()
+            } else {
+                app.activate(options: [.activateIgnoringOtherApps])
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.hideWhileSessionsRun() }
+        } else if attempt < 24 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                self?.bringViewerToFront(pid: pid, attempt: attempt + 1)
+            }
+        } else {
+            hideWhileSessionsRun()
         }
     }
 
