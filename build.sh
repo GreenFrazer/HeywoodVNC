@@ -1,0 +1,67 @@
+#!/bin/zsh
+# Builds HeywoodVNC.app (and optionally a DMG) using only the Xcode Command Line Tools.
+#
+#   ./build.sh          -> build/HeywoodVNC.app
+#   ./build.sh dmg      -> also build/HeywoodVNC-1.0.dmg
+set -euo pipefail
+cd "${0:A:h}"
+
+APP=build/HeywoodVNC.app
+TIGER=TigerVNC.app            # the unmodified TigerVNC 1.16.2 app from the original DMG
+VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)
+
+[[ -x $TIGER/Contents/MacOS/vncviewer ]] || { echo "Missing $TIGER (copy it from the TigerVNC DMG)"; exit 1; }
+
+rm -rf build && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Helpers"
+
+echo "• Compiling (universal: arm64 + x86_64)"
+for arch in arm64 x86_64; do
+  swiftc -O -parse-as-library -target $arch-apple-macos13.0 \
+    -o build/HeywoodVNC-$arch Sources/*.swift
+done
+lipo -create build/HeywoodVNC-arm64 build/HeywoodVNC-x86_64 -output "$APP/Contents/MacOS/HeywoodVNC"
+rm build/HeywoodVNC-*
+
+echo "• Icon"
+swift Tools/make-icon.swift build/AppIcon.iconset
+iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
+rm -rf build/AppIcon.iconset
+
+echo "• Bundling the TigerVNC viewer (rebranded as HeywoodVNC) and its licence"
+cp Resources/Info.plist "$APP/Contents/Info.plist"
+VIEWER="$APP/Contents/Helpers/HeywoodVNC Viewer.app"
+ditto "$TIGER" "$VIEWER"
+# Rebrand: name, bundle id and icon shown in the Dock, app switcher and app menu.
+# The viewer program itself is not modified.
+PB=/usr/libexec/PlistBuddy
+VPL="$VIEWER/Contents/Info.plist"
+$PB -c "Set :CFBundleName HeywoodVNC" \
+    -c "Set :CFBundleDisplayName HeywoodVNC" \
+    -c "Set :CFBundleIdentifier uk.heywood.HeywoodVNC.viewer" \
+    -c "Set :CFBundleIconFile AppIcon" \
+    -c "Set :CFBundleLongVersionString HeywoodVNC Viewer (TigerVNC 1.16.2)" \
+    -c "Set :CFBundleGetInfoString HeywoodVNC Viewer, based on TigerVNC 1.16.2 (GPL)" \
+    -c "Set :NSHumanReadableCopyright HeywoodVNC Viewer is TigerVNC 1.16.2, Copyright (C) 1999-2026 TigerVNC team and many others. GPL licensed." \
+    "$VPL"
+rm -f "$VIEWER/Contents/Resources/tigervnc.icns"
+cp "$APP/Contents/Resources/AppIcon.icns" "$VIEWER/Contents/Resources/AppIcon.icns"
+[[ -f Resources/LICENCE.TXT ]] && cp Resources/LICENCE.TXT Resources/README-TigerVNC.rst "$APP/Contents/Resources/" 2>/dev/null || true
+
+echo "• Signing (ad hoc)"
+# Editing Info.plist breaks TigerVNC's original signature, so re-sign the viewer first, then the app.
+rm -rf "$VIEWER/Contents/_CodeSignature"
+codesign --force --sign - "$VIEWER"
+codesign --force --sign - "$APP"
+codesign --verify --deep --strict "$APP"
+
+if [[ ${1:-} == dmg ]]; then
+  echo "• DMG"
+  STAGE=build/dmg && mkdir -p $STAGE
+  ditto "$APP" $STAGE/HeywoodVNC.app
+  ln -s /Applications $STAGE/Applications
+  [[ -f Resources/LICENCE.TXT ]] && cp Resources/LICENCE.TXT $STAGE/
+  hdiutil create -quiet -volname "HeywoodVNC $VERSION" -srcfolder $STAGE -ov -format UDZO "build/HeywoodVNC-$VERSION.dmg"
+  rm -rf $STAGE
+fi
+
+echo "Done: $APP"
