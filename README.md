@@ -28,11 +28,32 @@ Needs only the Xcode Command Line Tools.
 
 ```bash
 ./build.sh        # build/HeywoodVNC.app
-./build.sh dmg    # also build/HeywoodVNC-1.0.dmg
+./build.sh dmg    # also build/HeywoodVNC-<version>.dmg
 ```
 
 The SDK's `@State` macro needs Xcode's SwiftUI macro plugin, so the views keep their state in small `ObservableObject`s
 and the app builds with plain `swiftc`.
+
+## Versions and updates
+
+The version is `CFBundleShortVersionString` in `Resources/Info.plist`. It shows in *HeywoodVNC ▸ About HeywoodVNC* and at the
+bottom of the sidebar.
+
+The app checks GitHub Releases for `GreenFrazer/HeywoodVNC` once a day at launch (turn this off in the HeywoodVNC menu) and
+on *HeywoodVNC ▸ Check for Updates…*. When a newer version exists, a banner in the main window offers **Update Now**, which
+downloads the release's DMG, swaps in the new HeywoodVNC.app and relaunches. *Skip* hides that version until the next one.
+If the app's folder isn't writable, the DMG opens in the browser instead.
+
+The check uses GitHub's public API with no sign-in, so **the repository must be public** for it to see releases.
+
+To publish a version (needs the `gh` CLI, signed in, and a clean working tree):
+
+```bash
+./release.sh 1.1.0 "What changed"
+```
+
+That sets the version and build number, builds the DMG, commits, tags `v1.1.0`, pushes, and creates the release with the DMG
+attached. Release tags must be version numbers (`v1.1.0`); drafts and pre-releases are ignored.
 
 ## Layout
 
@@ -43,6 +64,7 @@ and the app builds with plain `swiftc`.
 | `Sources/Store.swift` | Connections folder: list, create, rename, delete, import |
 | `Sources/Launcher.swift` | Starts the bundled viewer, password file |
 | `Sources/Keychain.swift` | Saved passwords |
+| `Sources/Updater.swift` | Version number, GitHub release check, download and self-install |
 | `Sources/Views.swift`, `App.swift` | SwiftUI interface and menus |
 | `TigerVNC.app` | Viewer from the TigerVNC DMG. The build copies it to `Contents/Helpers/HeywoodVNC Viewer.app` and renames it (bundle name, ID and icon); the program itself is unchanged |
 

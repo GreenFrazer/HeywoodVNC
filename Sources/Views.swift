@@ -3,8 +3,24 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var launcher: Launcher
+    @EnvironmentObject var updater: Updater
 
     var body: some View {
+        VStack(spacing: 0) {
+            if updater.available != nil || updater.state == .downloading || updater.state == .installing {
+                UpdateBanner()
+                Divider()
+            }
+            splitView
+        }
+        .alert("Something went wrong", isPresented: errorShown) {
+            Button("OK") { store.lastError = nil; launcher.lastError = nil }
+        } message: {
+            Text(store.lastError ?? launcher.lastError ?? "")
+        }
+    }
+
+    private var splitView: some View {
         NavigationSplitView {
             Sidebar()
                 .navigationSplitViewColumnWidth(min: 220, ideal: 260)
@@ -19,16 +35,45 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .alert("Something went wrong", isPresented: errorShown) {
-            Button("OK") { store.lastError = nil; launcher.lastError = nil }
-        } message: {
-            Text(store.lastError ?? launcher.lastError ?? "")
-        }
     }
 
     private var errorShown: Binding<Bool> {
         Binding(get: { store.lastError != nil || launcher.lastError != nil },
                 set: { if !$0 { store.lastError = nil; launcher.lastError = nil } })
+    }
+}
+
+// MARK: - Update banner
+
+struct UpdateBanner: View {
+    @EnvironmentObject var updater: Updater
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "arrow.down.circle.fill")
+                .foregroundStyle(Color.accentColor)
+                .font(.title3)
+            switch updater.state {
+            case .downloading, .installing:
+                ProgressView().controlSize(.small)
+                Text(updater.state == .installing ? "Installing update…" : "Downloading update…")
+                Spacer()
+            default:
+                if let r = updater.available {
+                    Text("HeywoodVNC \(r.version) is available").fontWeight(.medium)
+                    Text("You have \(AppVersion.current)").foregroundStyle(.secondary)
+                    Spacer()
+                    Button("What's New") { NSWorkspace.shared.open(r.pageURL) }
+                    Button("Skip") { updater.skip(r) }
+                    Button("Later") { updater.dismissBanner() }
+                    Button("Update Now") { updater.install(r) }
+                        .buttonStyle(.borderedProminent)
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.bar)
     }
 }
 
@@ -83,7 +128,8 @@ struct Sidebar: View {
                 Button { store.revealInFinder() } label: { Image(systemName: "folder") }
                     .help("Show the connections folder in Finder")
                 Spacer()
-                Text("\(store.connections.count) saved").font(.caption).foregroundStyle(.secondary)
+                Text("\(store.connections.count) saved · v\(AppVersion.current)").font(.caption).foregroundStyle(.secondary)
+                    .help("HeywoodVNC version \(AppVersion.current) (build \(AppVersion.build))")
             }
             .buttonStyle(.borderless)
             .padding(8)

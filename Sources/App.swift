@@ -6,6 +6,11 @@ import UniformTypeIdentifiers
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let store = Store()
     let launcher = Launcher()
+    let updater = Updater()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        updater.checkInBackgroundIfDue()
+    }
 
     /// Double-clicking a .tigervnc file in Finder connects straight away.
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -92,10 +97,11 @@ struct HeywoodVNCApp: App {
             ContentView()
                 .environmentObject(delegate.store)
                 .environmentObject(delegate.launcher)
+                .environmentObject(delegate.updater)
                 .frame(minWidth: 760, minHeight: 480)
                 .background(WindowOpenerBridge(delegate: delegate))
         }
-        .commands { AppCommands(store: delegate.store, launcher: delegate.launcher) }
+        .commands { AppCommands(store: delegate.store, launcher: delegate.launcher, updater: delegate.updater) }
     }
 }
 
@@ -113,8 +119,15 @@ private struct WindowOpenerBridge: View {
 struct AppCommands: Commands {
     @ObservedObject var store: Store
     @ObservedObject var launcher: Launcher
+    @ObservedObject var updater: Updater
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…") { updater.checkNow() }
+            Toggle("Check for Updates Automatically", isOn: Binding(
+                get: { updater.automaticallyChecks },
+                set: { updater.automaticallyChecks = $0 }))
+        }
         CommandGroup(replacing: .newItem) {
             Button("New Connection") { store.selection = store.create() }
                 .keyboardShortcut("n")

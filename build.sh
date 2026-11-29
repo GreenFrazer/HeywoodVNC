@@ -2,7 +2,7 @@
 # Builds HeywoodVNC.app (and optionally a DMG) using only the Xcode Command Line Tools.
 #
 #   ./build.sh          -> build/HeywoodVNC.app
-#   ./build.sh dmg      -> also build/HeywoodVNC-1.0.dmg
+#   ./build.sh dmg      -> also build/HeywoodVNC-<version>.dmg
 set -euo pipefail
 cd "${0:A:h}"
 
