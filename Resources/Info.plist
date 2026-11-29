@@ -43,6 +43,8 @@
 	<string>13.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>HeywoodVNC connects to computers on your local network.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>HeywoodVNC. Includes the TigerVNC viewer 1.16.2 (GPL), copyright TigerVNC team and others.</string>
 	<key>UTImportedTypeDeclarations</key>

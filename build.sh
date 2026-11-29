@@ -43,6 +43,7 @@ $PB -c "Set :CFBundleName HeywoodVNC" \
     -c "Set :CFBundleGetInfoString HeywoodVNC Viewer, based on TigerVNC 1.16.2 (GPL)" \
     -c "Set :NSHumanReadableCopyright HeywoodVNC Viewer is TigerVNC 1.16.2, Copyright (C) 1999-2026 TigerVNC team and many others. GPL licensed." \
     "$VPL"
+$PB -c "Add :NSLocalNetworkUsageDescription string HeywoodVNC connects to computers on your local network." "$VPL"
 rm -f "$VIEWER/Contents/Resources/tigervnc.icns"
 cp "$APP/Contents/Resources/AppIcon.icns" "$VIEWER/Contents/Resources/AppIcon.icns"
 [[ -f Resources/LICENCE.TXT ]] && cp Resources/LICENCE.TXT Resources/README-TigerVNC.rst "$APP/Contents/Resources/" 2>/dev/null || true
@@ -67,16 +68,25 @@ case "${pwfile:-}" in
   */heywoodvnc-*.passwd)
     /usr/bin/nohup /bin/sh -c 'while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 2; done; /bin/rm -f "$2"' sh "$$" "$pwfile" >/dev/null 2>&1 & ;;
 esac
-exec "$dir/vncviewer-real" "$@"
+# Keep a log of each session (~/Library/Logs/HeywoodVNC/viewer.log) so connection problems can be diagnosed.
+logdir="$HOME/Library/Logs/HeywoodVNC"; log="$logdir/viewer.log"
+/bin/mkdir -p "$logdir" 2>/dev/null
+[ -f "$log" ] && [ "$(/usr/bin/stat -f %z "$log" 2>/dev/null || echo 0)" -gt 1048576 ] && /bin/mv -f "$log" "$log.old"
+{ echo; echo "=== $(/bin/date) pid $$ args: $*"; } >> "$log" 2>/dev/null
+exec "$dir/vncviewer-real" -Log='*:stderr:100' "$@" >> "$log" 2>&1
 WRAP
 chmod +x "$VIEWER/Contents/MacOS/vncviewer"
 
 echo "• Signing (ad hoc)"
 # Editing Info.plist breaks TigerVNC's original signature, so re-sign the viewer first, then the app.
+# Ad hoc signatures normally identify an app by a hash of its exact bytes, which changes every build; macOS
+# then treats each release as a new app and forgets its Local Network permission. Fixing the designated
+# requirement to the bundle identifier keeps the identity the same from one release to the next.
 rm -rf "$VIEWER/Contents/_CodeSignature"
-codesign --force --sign - "$VIEWER/Contents/MacOS/vncviewer-real"
-codesign --force --sign - "$VIEWER"
-codesign --force --sign - "$APP"
+sign() { codesign --force --sign - --identifier "$1" --requirements "=designated => identifier \"$1\"" "${@:2}"; }
+sign uk.heywood.HeywoodVNC.viewer "$VIEWER/Contents/MacOS/vncviewer-real"
+sign uk.heywood.HeywoodVNC.viewer "$VIEWER"
+sign uk.heywood.HeywoodVNC "$APP"
 codesign --verify --deep --strict "$APP"
 
 if [[ ${1:-} == dmg ]]; then
