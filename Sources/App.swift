@@ -24,7 +24,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidBecomeActive(_ notification: Notification) { store.reload() }
-    func applicationWillTerminate(_ notification: Notification) { launcher.removeAllTempFiles() }
 
     // Quit (and leave the Dock) when the main window is closed. Launched VNC viewers are separate
     // processes, so they keep running.

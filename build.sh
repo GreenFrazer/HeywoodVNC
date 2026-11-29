@@ -56,6 +56,17 @@ dir=$(/usr/bin/dirname "$0")
 case "${1:-}" in
   ""|-psn_*) /usr/bin/open -b uk.heywood.HeywoodVNC; exit 0 ;;
 esac
+# HeywoodVNC quits once a session starts, so this wrapper (not HeywoodVNC) removes the temporary
+# password file after the viewer exits. The viewer re-reads it if it reconnects, so it must stay until then.
+prev=""
+for a in "$@"; do
+  [ "$prev" = "-PasswordFile" ] && pwfile=$a
+  prev=$a
+done
+case "${pwfile:-}" in
+  */heywoodvnc-*.passwd)
+    /usr/bin/nohup /bin/sh -c 'while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 2; done; /bin/rm -f "$2"' sh "$$" "$pwfile" >/dev/null 2>&1 & ;;
+esac
 exec "$dir/vncviewer-real" "$@"
 WRAP
 chmod +x "$VIEWER/Contents/MacOS/vncviewer"

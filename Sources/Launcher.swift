@@ -9,7 +9,9 @@ final class Launcher: ObservableObject {
     @Published private(set) var running: [URL: Int] = [:]
     @Published var lastError: String?
 
-    private var tempFiles: Set<URL> = []
+    /// Quit HeywoodVNC once a viewer has started: the session lives on in its own process.
+    /// The temporary password file outlives us; the viewer wrapper deletes it when the viewer exits.
+    private let quitAfterLaunch = true
 
     static var viewerURL: URL? {
         let url = Bundle.main.bundleURL
@@ -56,29 +58,29 @@ final class Launcher: ObservableObject {
         do {
             try p.run()
             if let key { running[key, default: 0] += 1 }
+            if quitAfterLaunch {
+                // Short pause so the viewer is up before the launcher window disappears.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { NSApp.terminate(nil) }
+            }
         } catch {
             if let cleanup { removeTemp(cleanup) }
             lastError = "Couldn't start the viewer: \(error.localizedDescription)"
         }
     }
 
-    func removeAllTempFiles() { tempFiles.forEach(removeTemp) }
-
     private func removeTemp(_ url: URL) {
         try? FileManager.default.removeItem(at: url)
-        tempFiles.remove(url)
     }
 
     /// Writes a short-lived, owner-only password file in the format vncviewer's
     /// `-PasswordFile` expects (VNC's standard DES obfuscation). It is deleted as
-    /// soon as the viewer exits, and again when HeywoodVNC quits.
+    /// soon as the viewer exits (by the viewer wrapper, since HeywoodVNC quits after launching).
     private func writePasswordFile(_ password: String) -> URL? {
         guard let data = Self.obfuscate(password) else { return nil }
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("heywoodvnc-\(UUID().uuidString).passwd")
         guard FileManager.default.createFile(atPath: url.path, contents: data,
                                              attributes: [.posixPermissions: 0o600]) else { return nil }
-        tempFiles.insert(url)
         return url
     }
 
