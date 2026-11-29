@@ -25,9 +25,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) { store.reload() }
 
-    // Quit (and leave the Dock) when the main window is closed. Launched VNC viewers are separate
-    // processes, so they keep running.
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    // Closing the window quits the app, unless a session is open: then HeywoodVNC hides (no Dock icon) and
+    // keeps running behind the viewer, and quits when the last session ends.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        if launcher.hasActiveSessions {
+            NSApp.setActivationPolicy(.accessory)
+            return false
+        }
+        return true
+    }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         if !hasVisibleWindows { showMainWindow() }
@@ -38,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var openMainWindow: (() -> Void)?
 
     func showMainWindow() {
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         if let window = NSApp.windows.first(where: { $0.identifier?.rawValue == "main" && $0.isVisible }) {
             window.makeKeyAndOrderFront(nil)

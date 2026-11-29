@@ -9,9 +9,11 @@ final class Launcher: ObservableObject {
     @Published private(set) var running: [URL: Int] = [:]
     @Published var lastError: String?
 
-    /// Quit HeywoodVNC once a viewer has started: the session lives on in its own process.
-    /// The temporary password file outlives us; the viewer wrapper deletes it when the viewer exits.
-    private let quitAfterLaunch = true
+    /// Viewer processes that are still running. macOS lets the viewer reach the local network only while
+    /// HeywoodVNC is running behind it, so HeywoodVNC hides (no window, no Dock icon) instead of quitting
+    /// while any session is open, and quits by itself when the last one ends.
+    private var activeViewers = 0
+    var hasActiveSessions: Bool { activeViewers > 0 }
 
     static var viewerURL: URL? {
         let url = Bundle.main.bundleURL
@@ -53,19 +55,27 @@ final class Launcher: ObservableObject {
                 guard let self else { return }
                 if let key { self.running[key, default: 1] -= 1 }
                 if let cleanup { self.removeTemp(cleanup) }
+                self.activeViewers -= 1
+                if self.activeViewers <= 0, NSApp.activationPolicy() == .accessory { NSApp.terminate(nil) }
             }
         }
         do {
             try p.run()
             if let key { running[key, default: 0] += 1 }
-            if quitAfterLaunch {
-                // Short pause so the viewer is up before the launcher window disappears.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { NSApp.terminate(nil) }
-            }
+            activeViewers += 1
+            // Short pause so the viewer is up before the launcher window disappears.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in self?.hideWhileSessionsRun() }
         } catch {
             if let cleanup { removeTemp(cleanup) }
             lastError = "Couldn't start the viewer: \(error.localizedDescription)"
         }
+    }
+
+    /// Closes the window and leaves the Dock, but keeps running until the last session ends.
+    func hideWhileSessionsRun() {
+        guard hasActiveSessions else { return }   // the viewer already exited (e.g. a failed connection)
+        NSApp.setActivationPolicy(.accessory)
+        for window in NSApp.windows where window.isVisible && !(window is NSPanel) { window.close() }
     }
 
     private func removeTemp(_ url: URL) {
