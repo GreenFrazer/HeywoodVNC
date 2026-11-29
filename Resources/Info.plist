@@ -34,19 +34,19 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.4</string>
+	<string>1.0.5</string>
 	<key>CFBundleVersion</key>
-	<string>5</string>
+	<string>6</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>HeywoodVNC connects to computers on your local network.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>HeywoodVNC. Includes the TigerVNC viewer 1.16.2 (GPL), copyright TigerVNC team and others.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>HeywoodVNC connects to computers on your local network.</string>
 	<key>UTImportedTypeDeclarations</key>
 	<array>
 		<dict>
