@@ -73,7 +73,7 @@ logdir="$HOME/Library/Logs/HeywoodVNC"; log="$logdir/viewer.log"
 /bin/mkdir -p "$logdir" 2>/dev/null
 [ -f "$log" ] && [ "$(/usr/bin/stat -f %z "$log" 2>/dev/null || echo 0)" -gt 1048576 ] && /bin/mv -f "$log" "$log.old"
 { echo; echo "=== $(/bin/date) pid $$ args: $*"; } >> "$log" 2>/dev/null
-exec "$dir/vncviewer-real" -Log='*:stderr:100' "$@" >> "$log" 2>&1
+exec "$dir/vncviewer-real" "$@" >> "$log" 2>&1
 WRAP
 chmod +x "$VIEWER/Contents/MacOS/vncviewer"
 
