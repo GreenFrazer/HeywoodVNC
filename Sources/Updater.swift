@@ -67,11 +67,9 @@ final class Updater: ObservableObject {
 
     // MARK: Checking
 
-    /// Called at launch: checks at most once a day, silently.
+    /// Called at every launch: checks silently, and shows the update banner if a newer release exists.
     func checkInBackgroundIfDue() {
         guard automaticallyChecks else { return }
-        let last = UserDefaults.standard.object(forKey: Self.lastCheckKey) as? Date ?? .distantPast
-        guard Date().timeIntervalSince(last) > 24 * 60 * 60 else { return }
         Task { await check(userInitiated: false) }
     }
 
