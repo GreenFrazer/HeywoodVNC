@@ -46,10 +46,24 @@ $PB -c "Set :CFBundleName HeywoodVNC" \
 rm -f "$VIEWER/Contents/Resources/tigervnc.icns"
 cp "$APP/Contents/Resources/AppIcon.icns" "$VIEWER/Contents/Resources/AppIcon.icns"
 [[ -f Resources/LICENCE.TXT ]] && cp Resources/LICENCE.TXT Resources/README-TigerVNC.rst "$APP/Contents/Resources/" 2>/dev/null || true
+# Clicking the viewer's own Dock icon (e.g. from "recent apps") starts it with no connection, which would show
+# TigerVNC's bare dialog. Put a tiny wrapper in front: with a connection it runs the real viewer, otherwise it
+# opens HeywoodVNC. HeywoodVNC itself always starts the viewer with a connection file or host.
+mv "$VIEWER/Contents/MacOS/vncviewer" "$VIEWER/Contents/MacOS/vncviewer-real"
+cat > "$VIEWER/Contents/MacOS/vncviewer" <<'WRAP'
+#!/bin/sh
+dir=$(/usr/bin/dirname "$0")
+case "${1:-}" in
+  ""|-psn_*) /usr/bin/open -b uk.heywood.HeywoodVNC; exit 0 ;;
+esac
+exec "$dir/vncviewer-real" "$@"
+WRAP
+chmod +x "$VIEWER/Contents/MacOS/vncviewer"
 
 echo "• Signing (ad hoc)"
 # Editing Info.plist breaks TigerVNC's original signature, so re-sign the viewer first, then the app.
 rm -rf "$VIEWER/Contents/_CodeSignature"
+codesign --force --sign - "$VIEWER/Contents/MacOS/vncviewer-real"
 codesign --force --sign - "$VIEWER"
 codesign --force --sign - "$APP"
 codesign --verify --deep --strict "$APP"
