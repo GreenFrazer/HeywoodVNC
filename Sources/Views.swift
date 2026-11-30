@@ -317,7 +317,7 @@ struct ConnectionEditor: View {
     }
 
     private var inputSection: some View {
-        Section("Input & Clipboard") {
+        Section {
             Toggle("View only (don't send mouse or keyboard)", isOn: bool("ViewOnly", false))
             Toggle("Emulate middle button (press left + right)", isOn: bool("EmulateMiddleButton", false))
             Picker("Local cursor", selection: string("CursorType", "Dot")) {
@@ -336,6 +336,11 @@ struct ConnectionEditor: View {
             }
             Toggle("Accept clipboard from the server", isOn: bool("AcceptClipboard", true))
             Toggle("Send clipboard to the server", isOn: bool("SendClipboard", true))
+        } header: {
+            Text("Input & Clipboard")
+        } footer: {
+            Text("Virtual machines (Unraid, Proxmox, libvirt/QEMU) only share the clipboard when the VM has a qemu-vdagent channel with clipboard copy and paste turned on, and spice-vdagent is running inside the guest. Without both, copy and paste does nothing, whatever these settings are.")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 

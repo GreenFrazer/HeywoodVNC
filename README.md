@@ -22,6 +22,36 @@ Files stay compatible with the original TigerVNC app. Keys HeywoodVNC doesn't re
 `ReconnectOnError`, `AlertOnFatalError` and `DesktopSize` can only be set on the viewer's command line, so they're stored as
 `#HeywoodVNC Key=value` comment lines (vncviewer ignores these) and passed to the viewer as flags.
 
+## Copy and paste with virtual machines
+
+The viewer shares the clipboard in both directions by default (*Accept/Send clipboard* in a connection's options).
+With a VNC server that runs inside the remote computer, such as TigerVNC's `Xvnc`/`x0vncserver` or macOS Screen Sharing, that's all it needs.
+
+Unraid, Proxmox and libvirt VMs are different. Their VNC port (5900, 5901, …, with the window titled
+"QEMU (name)") is served by QEMU itself, outside the guest. QEMU accepts the clipboard from the viewer, but it can only
+pass it into the guest through a **qemu-vdagent** channel, which isn't set up by default. To turn it on:
+
+1. Stop the VM. In Unraid, open *Edit* and switch to **XML view**. Inside `<devices>`, add:
+
+   ```xml
+   <channel type='qemu-vdagent'>
+     <source>
+       <clipboard copypaste='yes'/>
+     </source>
+     <target type='virtio' name='com.redhat.spice.0'/>
+   </channel>
+   ```
+
+   If the XML already has a `<channel>` with `name='com.redhat.spice.0'` (from the SPICE options), replace it with this one.
+   Unraid's form view may drop this channel if you save from the form later, so make later changes in XML view too.
+2. Start the VM. In the guest, install the agent and log in to the desktop again:
+   - Debian/Ubuntu/Xubuntu: `sudo apt install spice-vdagent`
+   - Fedora: `sudo dnf install spice-vdagent`
+   - Windows: install the SPICE guest tools (`spice-guest-tools`).
+3. Reconnect with HeywoodVNC. Copying on either side now pastes on the other.
+
+The guest needs a graphical session (X11, or a Wayland desktop that spice-vdagent supports), since a text console has no clipboard.
+
 ## Build
 
 Needs only the Xcode Command Line Tools.
